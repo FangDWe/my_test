@@ -3,15 +3,15 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bwsvunui4gse6"
-path="res://.godot/imported/cyberpunk_bk_no_bg.png-7268e28b71b9c88a6555748f0fc8dd0b.ctex"
+path="res://.godot/imported/cyberpunk_bk_no_bg.png-f2da3f4a8b0b47498991402e31db2b69.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/scene/cyberpunk_bk_no_bg.png"
-dest_files=["res://.godot/imported/cyberpunk_bk_no_bg.png-7268e28b71b9c88a6555748f0fc8dd0b.ctex"]
+source_file="res://assets/env/cyberpunk_bk_no_bg.png"
+dest_files=["res://.godot/imported/cyberpunk_bk_no_bg.png-f2da3f4a8b0b47498991402e31db2b69.ctex"]
 
 [params]
 

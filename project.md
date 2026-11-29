@@ -230,6 +230,33 @@ python rm_bg_batch.py frames --start 1 --limit 10
 2. 新增或替换素材后，回到编辑器让其重新导入，确认无缺失资源（无红色警告）再提交。
 3. 场景、脚本的文件名使用 `snake_case`；节点名使用 `PascalCase`。
 
+### 6.1 场景组织
+
+已落地的第一个场景组合：
+
+| 文件 | 作用 |
+| --- | --- |
+| `scenes/levels/cyberpunk_street.tscn` | 关卡；`project.godot` 的 `run/main_scene` 指向它 |
+| `scenes/actors/player/deepseek_player.tscn` | 角色场景：`CharacterBody2D` + 脚部碰撞 + `AnimatedSprite2D` |
+| `scenes/actors/player/deepseek_idle_frames.tres` | 待机 `SpriteFrames`：38 帧，按关键帧时间戳逐帧设置 `duration`，整段 5.27s 循环 |
+| `scenes/actors/player/player.gd` | 角色脚本：重力 + 播放 `idle`，不含输入与战斗 |
+
+关卡的固定层级：
+
+```text
+CyberpunkStreet (Node2D)
+├── Background   # Sprite2D，z_index = -10，只放 _bk 背景
+├── World        # Node2D，y_sort_enabled = true
+│   ├── Foreground  # Sprite2D，_forword 环境图
+│   └── Player      # 角色实例
+└── Ground       # StaticBody2D + 矩形碰撞，顶面即角色脚底所在的 y
+```
+
+- **角色原点在脚底**：`AnimatedSprite2D` 用 `offset` 把脚底对齐到节点原点，缩放只改 `scale`，脚部碰撞体始终贴地，换动作帧也不会浮空或陷地。
+- **前景与角色同级排序**：`_forword` 环境图与角色放在同一个 `y_sort_enabled` 节点下，靠 y 值决定前后遮挡（对应 4.4 的“同级”规则），不要靠手调 `z_index` 堆层。
+- **地面是一条水平线**：2D 图没有真实地形，`Ground` 的矩形顶面就是可行走地面；调整角色站位 = 改 `Ground` 的 y，而不是改角色的 y。
+- 关卡视口按素材原始比例 1920×1080 设置，窗口默认 1280×720 缩放显示（`canvas_items` 拉伸）。
+
 ---
 
 ## 7. 提交前检查清单

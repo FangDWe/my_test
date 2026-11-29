@@ -1,0 +1,31 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Texture2D" uid="uid://bwsvunui4gse6" path="res://assets/env/cyberpunk_bk_no_bg.png" id="1_bg"]
+[ext_resource type="Texture2D" uid="uid://c0r4ufrmx4728" path="res://assets/env/tech_style_forword_no_bg.png" id="2_fg"]
+[ext_resource type="PackedScene" path="res://scenes/actors/player/deepseek_player.tscn" id="3_player"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_floor"]
+size = Vector2(1920, 80)
+
+[node name="CyberpunkStreet" type="Node2D"]
+
+[node name="Background" type="Sprite2D" parent="."]
+z_index = -10
+position = Vector2(960, 540)
+texture = ExtResource("1_bg")
+
+[node name="World" type="Node2D" parent="."]
+y_sort_enabled = true
+
+[node name="Foreground" type="Sprite2D" parent="World"]
+position = Vector2(960, 540)
+texture = ExtResource("2_fg")
+
+[node name="Player" parent="World" instance=ExtResource("3_player")]
+position = Vector2(960, 790)
+
+[node name="Ground" type="StaticBody2D" parent="."]
+position = Vector2(960, 850)
+
+[node name="FloorShape" type="CollisionShape2D" parent="Ground"]
+shape = SubResource("RectangleShape2D_floor")
