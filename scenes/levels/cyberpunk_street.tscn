@@ -1,31 +1,33 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene format=3 uid="uid://bibbvua78kqj4"]
 
 [ext_resource type="Texture2D" uid="uid://bwsvunui4gse6" path="res://assets/env/cyberpunk_bk_no_bg.png" id="1_bg"]
 [ext_resource type="Texture2D" uid="uid://c0r4ufrmx4728" path="res://assets/env/tech_style_forword_no_bg.png" id="2_fg"]
-[ext_resource type="PackedScene" path="res://scenes/actors/player/deepseek_player.tscn" id="3_player"]
+[ext_resource type="PackedScene" uid="uid://dsstig3oyj0" path="res://scenes/actors/player/deepseek_player.tscn" id="3_player"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_floor"]
-size = Vector2(1920, 80)
+size = Vector2(1920, 86)
 
-[node name="CyberpunkStreet" type="Node2D"]
+[node name="CyberpunkStreet" type="Node2D" unique_id=258924692]
 
-[node name="Background" type="Sprite2D" parent="."]
+[node name="Background" type="Sprite2D" parent="." unique_id=81245765]
 z_index = -10
 position = Vector2(960, 540)
 texture = ExtResource("1_bg")
 
-[node name="World" type="Node2D" parent="."]
+[node name="World" type="Node2D" parent="." unique_id=237893740]
 y_sort_enabled = true
 
-[node name="Foreground" type="Sprite2D" parent="World"]
+[node name="Foreground" type="Sprite2D" parent="World" unique_id=510037509]
 position = Vector2(960, 540)
 texture = ExtResource("2_fg")
 
-[node name="Player" parent="World" instance=ExtResource("3_player")]
-position = Vector2(960, 790)
+[node name="Player" parent="World" unique_id=942747074 instance=ExtResource("3_player")]
+position = Vector2(314.0001, 752)
+scale = Vector2(0.67633104, 0.67633104)
 
-[node name="Ground" type="StaticBody2D" parent="."]
+[node name="Ground" type="StaticBody2D" parent="." unique_id=459874050]
 position = Vector2(960, 850)
 
-[node name="FloorShape" type="CollisionShape2D" parent="Ground"]
+[node name="FloorShape" type="CollisionShape2D" parent="Ground" unique_id=2089284484]
+position = Vector2(0, -3)
 shape = SubResource("RectangleShape2D_floor")

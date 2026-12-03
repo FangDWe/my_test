@@ -1,6 +1,6 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene format=3 uid="uid://dsstig3oyj0"]
 
-[ext_resource type="Script" path="res://scenes/actors/player/player.gd" id="1_script"]
+[ext_resource type="Script" uid="uid://cafvo332lxe6i" path="res://scenes/actors/player/player.gd" id="1_script"]
 [ext_resource type="SpriteFrames" path="res://scenes/actors/player/deepseek_idle_frames.tres" id="2_idle"]
 
 [sub_resource type="Gradient" id="Gradient_shadow"]
@@ -16,26 +16,25 @@ fill_from = Vector2(0.5, 0.5)
 fill_to = Vector2(0.95, 0.5)
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_feet"]
-size = Vector2(150, 60)
+size = Vector2(107, 48)
 
-[node name="DeepSeek" type="CharacterBody2D"]
-motion_mode = 0
+[node name="DeepSeek" type="CharacterBody2D" unique_id=2103715711]
 floor_snap_length = 8.0
 script = ExtResource("1_script")
 
-[node name="Shadow" type="Sprite2D" parent="."]
+[node name="Shadow" type="Sprite2D" parent="." unique_id=91333967]
 z_index = -1
 position = Vector2(0, -6)
 scale = Vector2(1.5, 0.42)
 texture = SubResource("GradientTexture2D_shadow")
 
-[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="."]
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=1426643338]
 scale = Vector2(0.7, 0.7)
-offset = Vector2(0, -357)
 sprite_frames = ExtResource("2_idle")
 animation = &"idle"
 autoplay = "idle"
+offset = Vector2(39, -355)
 
-[node name="FeetCollision" type="CollisionShape2D" parent="."]
-position = Vector2(0, -30)
+[node name="FeetCollision" type="CollisionShape2D" parent="." unique_id=1332287450]
+position = Vector2(55.5, -24)
 shape = SubResource("RectangleShape2D_feet")
