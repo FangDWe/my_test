@@ -23,7 +23,7 @@ texture = ExtResource("2_fg")
 
 [node name="Player" parent="World" unique_id=942747074 instance=ExtResource("3_player")]
 position = Vector2(314.0001, 752)
-scale = Vector2(0.67633104, 0.67633104)
+scale = Vector2(0.476, 0.476)
 
 [node name="Ground" type="StaticBody2D" parent="." unique_id=459874050]
 position = Vector2(960, 850)

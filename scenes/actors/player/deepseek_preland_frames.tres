@@ -1,0 +1,26 @@
+[gd_resource type="SpriteFrames" format=3 uid="uid://bkfdco04ufadt"]
+
+[ext_resource type="Texture2D" uid="uid://b1kojhc52en6o" path="res://assets/characters/deepseek/preland/no_bg/keyframe_0001_00-00-00.000.png" id="1_frame"]
+[ext_resource type="Texture2D" uid="uid://dc0awafrrvgwk" path="res://assets/characters/deepseek/preland/no_bg/keyframe_0002_00-00-00.083.png" id="2_frame"]
+[ext_resource type="Texture2D" uid="uid://c11y43hglepjf" path="res://assets/characters/deepseek/preland/no_bg/keyframe_0003_00-00-00.167.png" id="3_frame"]
+[ext_resource type="Texture2D" uid="uid://csfcvkufdhqk3" path="res://assets/characters/deepseek/preland/no_bg/keyframe_0004_00-00-00.250.png" id="4_frame"]
+
+[resource]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("1_frame")
+}, {
+"duration": 1.0,
+"texture": ExtResource("2_frame")
+}, {
+"duration": 1.0,
+"texture": ExtResource("3_frame")
+}, {
+"duration": 1.0,
+"texture": ExtResource("4_frame")
+}],
+"loop": 1,
+"name": &"preland",
+"speed": 9.0
+}]

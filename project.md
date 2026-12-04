@@ -35,6 +35,7 @@
 │   ├── KeyFrame.py            # 视频抽帧脚本（按画面变化阈值）
 │   ├── VideoKeyFrame.py       # 视频等分重抽帧 + 平色抠像脚本
 │   ├── pose_to_frames.py      # 姿态图 → 统一规格帧序列（走路这类无母版视频的动作）
+│   ├── match_color.py         # 整组帧的颜色对齐（消除视频生成带来的色差）
 │   └── rm_bg_batch.py         # 批量抠图脚本
 ├── scenes/                    # 游戏场景（.tscn）
 │   ├── actors/                # 角色、敌人、NPC
@@ -128,9 +129,26 @@ assets/characters/<角色名>/<动作>/no_bg/keyframe_0001_00-00-00.000.png  # �
   或用户明确同意的临时替代方案）。
 - 同一角色的所有动作必须**共用一套对齐基准**：角色高度 725px、脚底线 `y=895`、头部质心 `x=564`。
   换动作时人物不横跳、不上下沉；改基准要同时重生成该角色全部动作。
+  **缩放基准优先用头部宽度，而不是整体高度**：蜷腿、抬腿、腾空这些姿势的"总高"会随姿势变化，
+  按总高对齐会让角色看起来忽大忽小（跳跃动作曾因此小了 16%）。做法是传一张参考帧
+  （`--ref`，通常用同朝向的走路首帧）让 `pose_to_frames.py` 按头部宽度换算缩放系数；
+  没有参考帧时才退回按总高。
+  **全角色统一以 `idle/no_bg` 首帧的头部宽度（386px）为准**，而不是以 `walk` 为准：
+  `walk` 自己的头是 363px，拿它当基准会把所有腾空类动作一起缩小。已经入库的动作如果头宽
+  明显小于 386（`preland` 曾经只有 353、跳跃只有 382），用
+  `pose_to_frames.py --ref assets/characters/deepseek/idle/no_bg/keyframe_0001_00-00-00.000.png --normalize head`
+  重跑一遍对齐即可，帧名和 `.tres` 都不用改。
 - 动画时长**直接用文件名里的时间戳**：SpriteFrames 每帧 `duration` = 相邻时间戳之差。
   卡顿几乎都来自帧间隔不均（例如 0.1s、0.317s、0.133s 交替），所以要么用 `KeyFrame.py`
   按变化抽帧后接受"定格感"，要么用 `VideoKeyFrame.py` 等分成恒定 `1/fps` 的均匀帧。
+- **生成前先判定这个动作是循环还是单次**，它决定提示词、抽帧范围和 `SpriteFrames.loop`：
+  - **循环动作**（待机、行走、空中悬浮上升、下落、跑步、飞行、呼吸/漂浮）：首尾必须能接上。
+    提示词要显式写循环（`seamless looping animation`、`the pose repeats in a loop`），
+    并写死"人物不位移、不缩放、镜头固定"；抽帧要取**完整闭合周期**（首尾帧差 ≈ 单步帧差），
+    `SpriteFrames` 建 `loop=true`。上升/下落这类"空中停留"动作按循环做，人物才会持续飘动。
+  - **单次动作**（起跳蹬地、落地缓冲、受击、攻击、死亡）：只播一次，抽帧从首帧到尾帧、
+    不要求首尾相接；`SpriteFrames` 建 `loop=false`，状态机里播完 `pause()` 定格末帧或直接切下一状态。
+  - 判错的代价：循环动作按单次做 → 在空中定格、动作"顿住"；单次动作按循环做 → 首尾硬切。
 
 #### 4.3.1 动作审核清单
 
@@ -139,10 +157,14 @@ assets/characters/<角色名>/<动作>/no_bg/keyframe_0001_00-00-00.000.png  # �
 | 阶段 | 产物 | 数量要求 | 审核点 |
 | --- | --- | --- | --- |
 | 1 动作姿态图 | 图片编辑出的静态姿态（绿幕底） | 3 条提示词 × 3 张 = 9 张，选 1 张 | 头身比与 idle 一致（**腿短、不被拉长**）、步幅看得出、发色/瞳色/服饰/尾巴不变、画面里没有多出来的地面线或阴影 |
-| 2 动作视频 | MiniMax H3 生成的 5s 视频 | 同一姿态图、3 个 seed = 3 段，选 1 段 | 动作是"迈步"而非"站着晃"、人物不出画不缩放、背景仍是纯色、循环能让首尾接上 |
-| 3 关键帧 | 等分抽帧的 PNG 序列 | 10~12 帧 @12fps | 帧间隔恒定、帧数 = 时长 × 帧率、首尾帧差 ≈ 单步帧差（能无缝循环） |
-| 4 对齐入库 | `no_bg/keyframe_*.png` | 与第 3 阶段同帧数 | 角色高度 725、脚底 y=895、头部质心 x=564；与 idle 互换时尺寸不跳、位置不横跳 |
-| 5 游戏内 | 状态机接入 | — | 起停无残留位移、朝向随输入翻转、切状态时没有"变大/下沉" |
+| 2 视频提示词 | 3 条待生成的视频提示词（纯文本，**不出视频**） | 3 条，选 1 条 | 动作描述是否就是要的动作、循环/单次是否写对、视角朝向是否与姿态图一致、有没有踩"ground line"这类会让模型乱画的内容。**审完才准拿去生成** |
+| 3 动作视频 | MiniMax H3 生成的视频（用通过的提示词） | 通过的那 1 条提示词，跑 2~3 个 seed | 动作是"迈步/飘动"而非"站着晃"、人物不出画不缩放、背景仍是纯色；循环动作首尾要接得上 |
+| 4 关键帧 | 等分抽帧的 PNG 序列 | 10~12 帧 @12fps（循环动作取完整闭合周期） | 帧间隔恒定、帧数 = 时长 × 帧率、循环动作首尾帧差 ≈ 单步帧差（能无缝循环）、单次动作覆盖全过程 |
+| 5 对齐入库 | `no_bg/keyframe_*.png` | 与第 4 阶段同帧数 | 角色高度 725、脚底 y=895、头部质心 x=564；与 idle 互换时尺寸不跳、位置不横跳 |
+| 6 游戏内 | 状态机接入 | — | 起停无残留位移、朝向随输入翻转、切状态时没有"变大/下沉" |
+
+视频生成一段要 3–10 分钟，**所以审提示词而不是审视频**：第 2 阶段先把 3 条提示词摆出来给用户挑，
+通过之后再拿去生成，生成完只在通过的那条上挑 seed，不再整批重来。
 
 中途发现某阶段不可行（例如视频模型只晃身体、腿不迈），**必须停下来**把已经产出的结果展示出来、
 说明失败原因和下一步备选方案，等用户选择后再继续；不要自行换另一条路继续做。
@@ -345,11 +367,14 @@ python rm_bg_batch.py frames --start 1 --limit 10
 
 - 明确"在原地做这个动作"：`walking forward in place`，避免人物走出画面或整体缩放；
 - 明确视角与朝向：`side view facing right`，与第 ① 步的姿态图一致；
-- 明确循环：`steady walk cycle, legs keep alternating`；
+- 明确循环性（先按 4.3 的判定）：循环动作写 `seamless looping animation`、
+  `the pose repeats in a loop`、`first and last frame identical`；单次动作写
+  `one-shot motion from start to end pose`，不要写循环；
 - 明确保住底色与比例：`flat green background`、`same size, same design`；
 - **不要**写 "ground line" 之类的字样，模型会真的画一条黑线。
 
-产出后先人工看三段视频（4.3.1 第 2 阶段），选定 1 段再抽帧；抽帧命令：
+提示词先按 4.3.1 第 2 阶段单独过审（3 条挑 1 条），通过的提示词再拿去生成 2~3 个 seed，
+人工看一遍挑 1 段，然后抽帧：
 
 ```bash
 python assets/VideoKeyFrame.py -i comfyui-output/deepseek_walk_00001_.mp4 \
@@ -366,6 +391,54 @@ python assets/pose_to_frames.py -o assets/characters/deepseek/walk/no_bg \
 - Lightning 8 步（`105:126=true`）约 3 分钟一段，关掉走完整步数约 10 分钟，动作幅度没有明显差别。
 - 从 5s 视频里抽 10 帧做循环时，用 `VideoKeyFrame.py -f 12` 先等分出 62 帧，再等间隔挑 10 张
   交给 `pose_to_frames.py` 对齐；直接用 62 帧也可以，循环变长到 5.17s。
+
+#### 5.6.1 首尾帧模式：做"过渡动作"
+
+`MiniMaxH3ImageToVideo` 除了 `first_frame` 还有可选输入 **`last_frame`**，能让模型补全"从 A 到 B"的中间动作，
+这是做起跳/落地这类**衔接动作**的正确工具（`takeoff` 就是这么来的）：
+
+1. 起点图与终点图各出一张：起点 = 站姿（可直接拿走路首帧），终点 = 目标状态的循环首帧（如 `jump` 第 1 帧）。
+   两张都合成成 640×640 绿幕图（`flat green background`），人物占高一致、脚底位置一致；
+2. 复制工作流 JSON，删音轨，**新增一个 `LoadImage` 节点**放终点图（如 `"130"`），
+   再给 `105:104` 的 `last_frame` 接上：`["130", 0]`；
+3. 时长给 1–2s（衔接动作要短），提示词写 `from standing pose to airborne pose`、
+   `quick transition`、`barely crouches — only a slight knee bend for a single instant`；
+4. 验收看**末帧与终点图的 alpha 差**：这次实测 0.34%，几乎完全对得上，接 `jump` 不会跳。
+
+坑：`LoadImage.image` 必须写**绝对路径**（`F:/Project/.../takeoff_end.png`），写文件名会报
+`Invalid image file`；`105:104` 加载时显存吃满会报 `CUDA error: unknown error`，可以先
+`curl -X POST http://127.0.0.1:8188/free -d '{"unload_models":true,"free_memory":true}'`
+把已用显存降下来（本机 8 GB 卡，两条 640² 视频同时占位就会 OOM）。
+
+### 5.7 颜色统一：`assets/match_color.py`
+
+视频生成 + 编码会把立绘"洗淡"一点：实测源姿态图 → 视频 → 入库帧，蓝色系像素的
+饱和 S 掉了约 5%（120 → 114.5）、明度 V 掉约 6%（137 → 129），和待机/走路放在一起就能看出色差。
+**每个动作抽帧入库之后都要过一遍这个脚本**，否则不同动作之间会"不是一个颜色"。
+
+依赖：`pip install opencv-python numpy`
+
+```bash
+# 以已验收的走路首帧为目标色，逐帧对齐
+python assets/match_color.py assets/characters/deepseek/jump/no_bg/keyframe_*.png \\
+    -o _out --ref assets/characters/deepseek/walk/no_bg/keyframe_0001_00-00-00.000.png --per-frame
+```
+
+| 参数 | 默认值 | 说明 |
+| --- | --- | --- |
+| `frames` | 必填 | 待校正的 RGBA 帧（写在参数最前面） |
+| `-o, --output` | 必填 | 输出目录，不要直接覆盖 `no_bg/`（编辑器占用） |
+| `--ref` | 必填 | 参考帧，可给多张取加权平均；通常用 `walk/no_bg` 首帧 |
+| `--per-frame` | 关 | 逐帧各自匹配（整组颜色最统一，推荐）；不开则整组共用一个增益 |
+| `--dry-run` | 关 | 只打印 `dH / kS / kV` 不写文件 |
+
+行为约定：
+
+- 只统计**蓝色系像素**（H∈95–140、S>40）来估颜色，白裙/肤色不会把统计带偏；
+- 只改不透明区域，透明区的颜色保持原样，避免出现描边色晕；
+- 建议跑两轮：第一轮把整组拉到目标，第二轮消除残余（本机实测两轮后
+  剩 `H −1.0 / S +0.5`，肉眼已看不出）；
+- 校正完再用 `game_eval` 的 `DirAccess.copy_absolute` 覆盖入库 + `filesystem_manage(reimport)`。
 
 ---
 
@@ -385,7 +458,11 @@ python assets/pose_to_frames.py -o assets/characters/deepseek/walk/no_bg \
 | `scenes/actors/player/deepseek_player.tscn` | 角色场景：`CharacterBody2D` + 脚部碰撞 + `AnimatedSprite2D` |
 | `scenes/actors/player/deepseek_idle_frames.tres` | 待机 `SpriteFrames`：62 帧 @12fps，整段 5.17s 循环 |
 | `scenes/actors/player/deepseek_walk_frames.tres` | 行走 `SpriteFrames`：12 帧 @24fps，0.5s 一个完整步态循环（源自 `deepseek_walk3` 视频；左右朝向由 `flip_h` 处理） |
-| `scenes/actors/player/player.gd` | 角色脚本：重力、左右移动、`IDLE`/`WALK` 状态机 |
+| `scenes/actors/player/deepseek_jump_frames.tres` | 空中 `SpriteFrames`：12 帧 @24fps，0.5s 循环（源自 `jump118b_b_00001_.mp4` 视频，输入姿态图 `Qwen_Image_2509_00118`；悬浮飘动，头发与裙摆持续上飘；**上升与下落共用这一套**） |
+| `scenes/actors/player/deepseek_takeoff_frames.tres` | 起跳过渡 `SpriteFrames`：8 帧 @24fps，0.333s **单次**（`loop = false`；源自 `takeoff2_c` 的首尾帧视频，起点=地面站立、终点=跳跃循环首帧；末帧**直接复用** `jump` 第 1 帧的 PNG，保证 0 跳变） |
+| `scenes/actors/player/deepseek_landing_frames.tres` | 落地缓冲 `SpriteFrames`：16 帧 @24fps，0.667s **单次**（`loop = false`；源自 `landing3_c` 视频，抽 `[9,11,…,37,38]`，第 1 帧=空中落地姿势、末帧=站直；`--normalize axis` 对齐） |
+| `scenes/actors/player/deepseek_preland_frames.tres` | 落地前缓冲 `SpriteFrames`：4 帧 @24fps **循环**（`loop = true`；素材是 `comfyui-output/preload/1..4.png` 四张绿幕静帧，`--normalize height --target-h 745` 对齐、脚底 895；姿势不变、只有呼吸与头发微动） |
+| `scenes/actors/player/player.gd` | 角色脚本：重力、左右移动、`IDLE`/`WALK`/`TAKEOFF`/`JUMP`/`PRE_LAND`/`LANDING` 状态机 |
 
 关卡的固定层级：
 
@@ -408,7 +485,7 @@ CyberpunkStreet (Node2D)
 `player.gd` 的骨架（新增动作按同一形状扩展，不要为一个动作写一套 `if`）：
 
 ```gdscript
-enum State { IDLE, WALK, JUMP, FALL }
+enum State { IDLE, WALK, TAKEOFF, JUMP, LANDING }
 
 func _physics_process(delta: float) -> void:
     _apply_horizontal(delta)   # 读输入 -> 加速度/摩擦（地面/空中加速度不同）
@@ -419,15 +496,38 @@ func _physics_process(delta: float) -> void:
 
 约定：
 
-- **状态由速度驱动**：地面 `|velocity.x| > 4` → `WALK`，否则 `IDLE`；离地时按 `velocity.y` 分
-  `JUMP`（上升）/ `FALL`（下落）。不要直接读按键，这样加速/减速、被击退、动画过渡都会自然衔接。
-- **一个状态 = 一套帧集 + 一个动画名**（`deepseek_idle_frames.tres` / `deepseek_walk_frames.tres`），
-  在 `_enter_state()` 里统一切换，切换时只改 `sprite_frames` 与 `play()`；状态没变时不重进，
-  避免动画每帧被重置。
-- **空中没有专门素材**：`JUMP`/`FALL` 复用走路帧，`pause()` 后定格在一个迈步帧（`AIR_FRAME_INDEX`），
-  看起来像腾空，不会"在空中原地踏步"。补了跳跃素材后再换成独立帧集。
-- **帧集缺失要能降级**：`load()` 失败或没有对应动画名时 `push_warning` 并回退 `idle`，
-  不允许让游戏因为少一个 `.tres` 直接崩。
+- **状态由速度驱动**：地面 `|velocity.x| > 4` → `WALK`，否则 `IDLE`；离地时统一进 `JUMP`（上升与下落
+  共用 `jump` 帧集）。不要直接读按键，这样加速/减速、被击退、动画过渡都会自然衔接。
+- **一个状态 = 一套帧集 + 一个动画名**（`deepseek_idle_frames.tres` / `deepseek_walk_frames.tres` /
+  `deepseek_jump_frames.tres`），在 `_enter_state()` 里统一切换，切换时只改 `sprite_frames` 与 `play()`；
+  状态没变时不重进，避免动画每帧被重置。
+- **地面到空中要有过渡**：按跳跃后先走 `TAKEOFF` 播 `deepseek_takeoff_frames.tres` 的 `takeoff`
+  （单次 0.333s，`_takeoff_left` 倒计时，播完才切 `JUMP`）。没有这一步，站立姿势会直接硬切到蜷腿悬浮姿势，
+  看起来是"啪"一下变过去；过渡帧的**末帧必须等于 `jump` 的首帧**，否则切状态时还会再跳一次。
+  过渡帧要短：`takeoff2_c` 原始 39 帧里 1–6 帧是屈膝，只留 1 帧浅蹲（`[0,2,8,9,11,13,16]` + 末帧用
+   `jump` 第 1 帧），留多了会变成"蹲半天才起跳"，留到最深那帧还会读成"趴下去"。
+  末帧直接拷贝 `jump` 首帧的 PNG 文件（而不是靠生成视频去逼近），切换时像素级对齐、绝不跳。
+- **落地前缓冲：空中呼吸循环**：下落中量一条向下的射线（`_ground_distance()`，`PhysicsRayQueryParameters2D` +
+  `exclude = [get_rid()]`），满足 `距离 <= max(PRE_LAND_DISTANCE, 下落速度 * PRE_LAND_LEAD_TIME)`
+  （320px / 0.25s）时切到 `PRE_LAND`，循环播 `deepseek_preland_frames.tres` 的 `preland`
+  （4 帧、@24fps、循环：姿势不动、只有呼吸与头发微动；素材是四张绿幕静帧，直接对齐入库，不需要跑视频模型），
+  触地那一帧再切 `LANDING` 从第 1 帧播完整段。
+  **射线长度必须跟着速度走**：`reach = max(600, velocity.y * PRE_LAND_LEAD_TIME + 80)`。
+  写死成 `PRE_LAND_DISTANCE + 80`（≈210px）时会只在最后 0.1s 命中，`PRE_LAND` 只播 1~2 帧，
+  看起来就是"定格一帧"——这是实际踩过的坑（用户反馈"只看到缓冲帧没看到缓冲动画"）。
+  另外 `PRE_LAND_DISTANCE` 太小同样会只剩零点几秒：要按"想让它显示多久"倒推距离
+  （下落 320px ≈ 0.42s ≈ 12fps 下 5 帧），并且跳跃要不低于 300px 才有足够下落时间。
+- **落地也要有过渡**：`JUMP`/`PRE_LAND`（下降中）→ 触地那一帧先用 `_landing_left` 记一个 16/24 秒的倒计时，播
+  `deepseek_landing_frames.tres` 的 `landing`（单次 16 帧：落地姿势 → 屈膝吸震 → 站直），倒计时归零才回
+  `IDLE`/`WALK`。识别"刚触地"用 `_was_airborne`（上一帧是否在空中），不要用 `is_on_floor()` 的边沿信号，
+  否则站在地上时每帧都会有边沿。落地帧的**末帧要等于站立姿态**，否则回 IDLE 会再弹一下。
+- **空中只保留一个动作 + 一个缓冲状态**：`JUMP` 贯穿上升与大部分下落（循环，悬浮 + 头发裙摆持续飘动），
+  临近地面切 `PRE_LAND` 呼吸循环，触地切 `LANDING`。早先按方向拆 `FALL`、用"腿伸直预备落地"当预置，
+  在游戏里会读成姿势突变——**空中不要再加别的子状态**，姿态过渡只放在 `PRE_LAND` 与 `LANDING` 里，
+  且 `PRE_LAND` 必须是**循环**而不是定格，否则依然僵。
+  真缺帧集时 `_play_air()` 会退回走路帧定格（`AIR_FRAME_INDEX`），不会报错。
+- **帧集缺失要能降级**：`ResourceLoader.exists()` + `load()` 双检查，文件不存在时 `push_warning`
+  并回退 `idle`/走路帧定格，不允许让游戏因为少一个 `.tres` 直接崩。
 - **朝向用 `flip_h`**：走路只做朝右的一套帧，向左时翻转精灵；不要镜像再存一份素材。
 - **动画速度跟随移动速度**：`speed_scale = clamp(|velocity.x| / WALK_REFERENCE_SPEED, 0.5, 1.6)`，
   否则慢速平移时会出现"滑步"。
@@ -447,7 +547,7 @@ func _physics_process(delta: float) -> void:
 
 - [ ] 新目录、命名符合第 2、4 节
 - [ ] 提示词生成的图片已展示并确认（抽帧、抠图产物无需人工审核）
-- [ ] 动作走完 4.3.1 的五个阶段，姿态图与视频都经人工确认，未用静态姿态图直接拼帧
+- [ ] 动作走完 4.3.1 的六个阶段，姿态图与视频提示词都经人工确认，未用静态姿态图直接拼帧
 - [ ] 动作帧保持原头身比（腿短、未被拉长），步幅在游戏缩放下看得见
 - [ ] 场景中未引用带背景的原图，只引用 `no_bg` 版本
 - [ ] 环境图按 `_bk` / `_forword` 分层，未误改 `forword` 拼写

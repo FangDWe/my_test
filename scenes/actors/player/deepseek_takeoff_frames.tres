@@ -1,0 +1,50 @@
+[gd_resource type="SpriteFrames" load_steps=9 format=3]
+[ext_resource type="Texture2D" path="res://assets/characters/deepseek/takeoff/no_bg/keyframe_0001_00-00-00.000.png" id="1_frame"]
+[ext_resource type="Texture2D" path="res://assets/characters/deepseek/takeoff/no_bg/keyframe_0002_00-00-00.042.png" id="2_frame"]
+[ext_resource type="Texture2D" path="res://assets/characters/deepseek/takeoff/no_bg/keyframe_0003_00-00-00.083.png" id="3_frame"]
+[ext_resource type="Texture2D" path="res://assets/characters/deepseek/takeoff/no_bg/keyframe_0004_00-00-00.125.png" id="4_frame"]
+[ext_resource type="Texture2D" path="res://assets/characters/deepseek/takeoff/no_bg/keyframe_0005_00-00-00.167.png" id="5_frame"]
+[ext_resource type="Texture2D" path="res://assets/characters/deepseek/takeoff/no_bg/keyframe_0006_00-00-00.208.png" id="6_frame"]
+[ext_resource type="Texture2D" path="res://assets/characters/deepseek/takeoff/no_bg/keyframe_0007_00-00-00.250.png" id="7_frame"]
+[ext_resource type="Texture2D" path="res://assets/characters/deepseek/takeoff/no_bg/keyframe_0008_00-00-00.292.png" id="8_frame"]
+
+[resource]
+animations = [{
+"frames": [
+{
+"duration": 1.0,
+"texture": ExtResource("1_frame")
+},
+{
+"duration": 1.0,
+"texture": ExtResource("2_frame")
+},
+{
+"duration": 1.0,
+"texture": ExtResource("3_frame")
+},
+{
+"duration": 1.0,
+"texture": ExtResource("4_frame")
+},
+{
+"duration": 1.0,
+"texture": ExtResource("5_frame")
+},
+{
+"duration": 1.0,
+"texture": ExtResource("6_frame")
+},
+{
+"duration": 1.0,
+"texture": ExtResource("7_frame")
+},
+{
+"duration": 1.0,
+"texture": ExtResource("8_frame")
+}
+],
+"loop": false,
+"name": &"takeoff",
+"speed": 24.0
+}]
